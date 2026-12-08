@@ -24,7 +24,7 @@ module.exports = async (req, res) => {
   const url =
     `${AUTH_URL}/authorize?response_type=code` +
     `&client_id=${encodeURIComponent(clientId)}` +
-    `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+    `&redirect_uri=${redirectUri}` +
     `&scope=device`;
   res.redirect(302, url);
 };
