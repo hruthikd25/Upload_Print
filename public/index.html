@@ -189,13 +189,38 @@ $('minus').onclick = () => { $('copies').value = Math.max(1, copies() - 1); refr
 $('plus').onclick = () => { $('copies').value = Math.min(99, copies() + 1); refresh() };
 
 /* ---------- print ---------- */
-$('print').onclick = () => {
+$('print').onclick = async () => {
   if (!file) { $('fileErr').textContent = 'Please choose a file to print.'; $('drop').scrollIntoView({ behavior: 'smooth', block: 'center' }); return }
   const e = rangeErr() || calc().err; if (e) { $('optErr').textContent = e; return }
-  const c = calc(), sum = $('doneSum'); sum.innerHTML = '';
-  [['File', file.name], ['Colour', val('color')], ['Page size', $('size').value], ['Pages', c.pages], ['Copies', c.copies]]
-    .forEach(([k, v]) => { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; sum.append(a, b) });
-  $('form').hidden = true; $('done').hidden = false; window.scrollTo(0, 0);
+
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (ext !== 'pdf') { $('optErr').textContent = 'Only PDF files can be printed right now.'; return }
+
+  const c = calc(), btn = $('print');
+  btn.disabled = true; btn.textContent = 'Sending…'; $('optErr').textContent = '';
+  try {
+    const res = await fetch('/api/print', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/pdf',
+        'x-color-mode': val('color') === 'Colour' ? 'color' : 'mono',
+        'x-copies': String(c.copies)
+        // If you set PRINT_CODE in Vercel, add:  , 'x-print-code': 'YOUR_CODE'
+      },
+      body: file
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || 'Print failed (' + res.status + ')');
+
+    const sum = $('doneSum'); sum.innerHTML = '';
+    [['File', file.name], ['Colour', val('color')], ['Page size', 'A4'], ['Pages', c.pages], ['Copies', c.copies]]
+      .forEach(([k, v]) => { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; sum.append(a, b) });
+    $('form').hidden = true; $('done').hidden = false; window.scrollTo(0, 0);
+  } catch (err) {
+    $('optErr').textContent = err.message;
+  } finally {
+    btn.disabled = false; btn.textContent = '🖨 Print';
+  }
 };
 $('again').onclick = () => {
   clearPreview(); file = null; $('file').value = ''; $('fileRow').hidden = true; $('drop').hidden = false; $('copies').value = 1;
